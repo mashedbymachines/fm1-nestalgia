@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""tests/check.py native   the engine alone (cc, no toolchain): pitch, duty, triangle, noise, levels
+tests/check.py emu NES.dock   the module in fm1-emu: starts, no fault, render load, sound per channel"""
+import math, os, re, struct, subprocess, sys, wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCK = ROOT / "deps/fm1-dock"
+SR = 44100
+fails = 0
+
+
+def ok(name, cond, got):
+    global fails
+    fails += not cond
+    print(f"{'ok  ' if cond else 'FAIL'} {name}: {got}")
+
+
+def host(*args):
+    raw = subprocess.run([ROOT / "build/nes_host", *map(str, args)], check=True, capture_output=True).stdout
+    return struct.unpack(f"<{len(raw) // 2}h", raw)
+
+
+def freq(x):                                    # rising crossings of the mean
+    m = sum(x) / len(x)
+    return sum(a < m <= b for a, b in zip(x, x[1:])) * SR / len(x)
+
+
+def rms(x):
+    return math.sqrt(sum(v * v for v in x) / len(x))
+
+
+def bin_amp(x, f):                              # one DFT bin
+    w = 2 * math.pi * f / SR
+    return math.hypot(sum(v * math.cos(w * i) for i, v in enumerate(x)), sum(v * math.sin(w * i) for i, v in enumerate(x)))
+
+
+def corr(x, lag):
+    m = sum(x) / len(x)
+    a, b = [v - m for v in x[:-lag]], [v - m for v in x[lag:]]
+    return sum(p * q for p, q in zip(a, b)) / math.sqrt(sum(p * p for p in a) * sum(q * q for q in b))
+
+
+def native():
+    P, T, N = 1, 2, 3                           # MIDI channels of pulse 2, triangle, noise
+    x = host("on", P, 69, 127, "r", 1000, "off", P, 69, "r", 500)
+    f = freq(x[:SR])
+    ok("pulse A4 pitch", 438 < f < 443, f"{f:.1f} Hz")
+    f = 1789773 / (16 * 254)                    # the timer's own pitch: the bins must sit on it
+    r = bin_amp(x[4410:13230], 3 * f) / bin_amp(x[4410:13230], f)
+    ok("pulse 3rd harmonic ~1/3", 0.25 < r < 0.42, f"{r:.3f}")
+    ok("note off is silent", max(map(abs, x[-SR // 4:])) < 20, max(map(abs, x[-SR // 4:])))
+    x = host("set", 0, 1, "on", P, 69, 127, "r", 500)[SR // 10:]
+    mid = (max(x) + min(x)) / 2
+    d = sum(v > mid for v in x) / len(x)
+    ok("duty 25 %", 0.23 < d < 0.27, f"{d:.3f}")
+    x = host("on", T, 69, 127, "r", 500)
+    y = host("on", T, 69, 20, "r", 500)
+    f = freq(x[2205:])
+    ok("triangle A4 pitch", 438 < f < 443, f"{f:.1f} Hz")
+    f = 1789773 / (32 * 127)
+    r = bin_amp(x[4410:13230], 3 * f) / bin_amp(x[4410:13230], f)
+    ok("triangle 3rd harmonic ~1/9", 0.07 < r < 0.16, f"{r:.3f}")
+    ok("triangle ignores velocity", x == y, "same samples")
+    lag = round(93 * 4068 * SR / 1789773)       # the short mode's 93 steps at the slowest rate
+    s, l = host("on", N, 48, 127, "r", 1500), host("on", N, 64, 127, "r", 1500)
+    ok("noise short mode repeats", corr(s[4410:], lag) > 0.8, f"{corr(s[4410:], lag):.2f} at lag {lag}")
+    ok("noise long mode does not", abs(corr(l[4410:], lag)) < 0.3, f"{corr(l[4410:], lag):.2f}")
+    x = host("set", 1, 15, "on", P, 69, 127, "r", 400)
+    ok("decay 15 ends in 62 ms", rms(x[:2205]) > 1000 and max(map(abs, x[SR // 5:])) < 20, f"{rms(x[:2205]):.0f} then {max(map(abs, x[SR // 5:]))}")
+    x = host("on", 0, 60, 127, "on", 0, 64, 127, "on", 0, 67, 127, "on", N, 60, 127, "r", 2000)   # POLY: three keys + noise
+    ok("all four channels under full scale", 8000 < max(map(abs, x)) < 32767, max(map(abs, x)))
+    f = 1789773 / (16 * 254)
+    a, b = host("set", 2, 1, "on", 0, 69, 127, "r", 600), host("set", 2, 1, "set", 4, 1, "on", 0, 69, 127, "r", 600)
+    ra, rb = (bin_amp(v[4410:], 2 * f) / bin_amp(v[4410:], f) for v in (a, b))
+    ok("octave arp adds the octave", ra < 0.05 and rb > 0.15, f"2f/f {ra:.3f} without, {rb:.3f} with")
+    x = host("set", 2, 1, "set", 5, 8, "on", 0, 69, 127, "r", 1000)
+    ok("sweep up ends the note by itself", rms(x[:2205]) > 1000 and max(map(abs, x[SR // 2:])) < 20, f"{rms(x[:2205]):.0f} then {max(map(abs, x[SR // 2:]))}")
+    x = host("set", 2, 2, "set", 5, -8, "on", 0, 69, 127, "r", 1000)
+    ok("triangle sweep down (a tom) ends too", rms(x[:2205]) > 500 and max(map(abs, x[SR // 2:])) < 20, f"{rms(x[:2205]):.0f} then {max(map(abs, x[SR // 2:]))}")
+    a, b = host("set", 2, 1, "on", 0, 69, 127, "r", 1000), host("set", 2, 4, "on", 0, 69, 127, "r", 1000, "off", 0, 69, "r", 100)
+    ok("UNI plays both pulses", rms(b[4410:SR]) > 1.2 * rms(a[4410:]) and max(map(abs, b[-2205:])) < 20, f"rms {rms(a[4410:]):.0f} -> {rms(b[4410:SR]):.0f}")
+    a, b = host("set", 2, 1, "on", 0, 69, 127, "r", 500), host("set", 2, 1, "set", 11, 7, "on", 0, 69, 127, "r", 500)
+    ok("level 7 is half", 0.45 < rms(b[4410:]) / rms(a[4410:]) < 0.55, f"{rms(b[4410:]) / rms(a[4410:]):.2f}")
+    f = 1789773 / (16 * 254)
+    b = host("set", 2, 1, "set", 15, 1, "on", 0, 69, 127, "r", 1200)
+    ra, rb = (bin_amp(v[4410:], 2 * f) / bin_amp(v[4410:], f) for v in (a, b))
+    ok("pwm moves the duty off 50 %", ra < 0.05 and rb > 0.15, f"2f/f {ra:.3f} without, {rb:.3f} with")
+    x = host("set", 2, 1, "set", 6, 8, "on", 0, 69, 127, "r", 800)   # 15 steps of 8 / 240 s
+    ok("attack 8 rises over 0.5 s", rms(x[:2205]) < 0.4 * rms(x[-4410:]), f"{rms(x[:2205]):.0f} -> {rms(x[-4410:]):.0f}")
+    x = host("set", 2, 1, "set", 1, 15, "set", 7, 6, "on", 0, 69, 127, "r", 600)
+    full = host("set", 2, 1, "on", 0, 69, 127, "r", 600)
+    r = rms(x[-4410:]) / rms(full[-4410:])
+    ok("sustain 6 holds a lower level", 0.25 < r < 0.6, f"{r:.2f} of full")
+    x = host("set", 2, 1, "set", 8, 12, "on", 0, 69, 127, "r", 200, "off", 0, 69, "r", 600)
+    a, b = SR // 5 + 2205, SR // 5 + 6615
+    ok("release 12 rings on, then ends", rms(x[a:b]) > 300 and max(map(abs, x[-4410:])) < 20, f"{rms(x[a:b]):.0f} then {max(map(abs, x[-4410:]))}")
+    x = host("on", 0, 60, 127, "on", 0, 64, 127, "on", 0, 67, 127, "off", 0, 60, "off", 0, 64, "off", 0, 67, "r", 300)
+    ok("POLY releases every key", max(map(abs, x[-4410:])) < 20, max(map(abs, x[-4410:])))
+
+
+def emu(dock):
+    out = ROOT / "build/emu/nes"
+    keys = ("8000:m90457f,9000:m804500,"        # ch 1 (POLY -> pulse 1) A4
+            "9200:m92457f,10200:m824500,"       # ch 3 triangle A4
+            "10400:m93407f,11000:m834000,"      # ch 4 noise
+            "11200:e3:1,11400:20,12000:20^,"    # KNOB2 -> KEYS PULSE, then a panel key
+            "12300:e6:6,12600:e1:1,12900:e0:2,13200:m913c7f")   # preset 7, ALGORITHM arp MAJ -> MIN, SELECT sweep +2, pulse 2 lit
+    env = dict(os.environ, FM1_STRICT="1")
+    env.setdefault("FM1_LIVE", str(next((ROOT / "deps/fm1-emu").glob("*/fm1-live"))))
+    subprocess.run([sys.executable, DOCK / "tools/dock.py", "emu", "--fwsc", ROOT / "deps/fm1-dock-1.0.0.fwsc",
+                    "--deploy", dock, "--ms", "13500", "--keys", keys, "--out", out], check=True, env=env)
+    log = (out / "log.txt").read_text()
+    ok("module started", "nes: ready" in log and re.search(r"started \w+\n\d+ NESTALGIA", log), "log")
+    ok("no fault", "strikes: none" in log, "strikes: none")
+    m = re.search(r"worst \d+ \(([\d.]+) %\), (\d+) overruns", log)
+    ok("render load under 80 %", m and float(m[1]) < 80 and m[2] == "0", m and f"worst {m[1]} %, {m[2]} overruns")
+    with wave.open(str(out / "audio.wav")) as w:
+        raw = w.readframes(w.getnframes())
+    x = struct.unpack(f"<{len(raw) // 2}h", raw)[::2]
+
+    late = 13.5 - len(x) / SR                   # the recording starts after the boot: script time - late
+
+    def win(a, b):
+        return x[int((a - late) * SR):int((b - late) * SR)]
+    ok("no thump when the module starts", max(map(abs, win(2.5, 7.9))) < 30, max(map(abs, win(2.5, 7.9))))
+    ok("silent before the first note", rms(win(7, 7.9)) < 30, f"{rms(win(7, 7.9)):.0f}")
+    f = freq(win(8.2, 8.9))
+    ok("pulse: sound at A4", rms(win(8.2, 8.9)) > 500 and 438 < f < 443, f"rms {rms(win(8.2, 8.9)):.0f}, {f:.1f} Hz")
+    f = freq(win(9.4, 10.1))
+    ok("triangle: sound at A4", rms(win(9.4, 10.1)) > 500 and 438 < f < 443, f"rms {rms(win(9.4, 10.1)):.0f}, {f:.1f} Hz")
+    ok("noise: sound", rms(win(10.5, 10.9)) > 200, f"rms {rms(win(10.5, 10.9)):.0f}")
+    ok("panel key after KNOB2: sound", rms(win(11.5, 11.9)) > 500, f"rms {rms(win(11.5, 11.9)):.0f}")
+    ok("silent after the last panel key", rms(win(12.15, 12.28)) < 30, f"{rms(win(12.15, 12.28)):.0f}")
+    ok("under 16-bit full scale", max(map(abs, x)) < 32767, max(map(abs, x)))
+    print(f"screen: {out / 'panel.png'}")
+
+
+if len(sys.argv) > 1 and sys.argv[1] == "native":
+    native()
+elif len(sys.argv) > 2 and sys.argv[1] == "emu":
+    emu(Path(sys.argv[2]).resolve())
+else:
+    sys.exit(__doc__)
+sys.exit(1 if fails else 0)
