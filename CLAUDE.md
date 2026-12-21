@@ -15,22 +15,15 @@ https://joakimeriksson.github.io/fm1-dock/develop.html
 | `tests/nes_host.c` | Native host: scripted notes in, raw 16-bit mono PCM on stdout. |
 | `tests/check.py` | Assertions. `native` checks the engine, `emu NES.dock` runs the module in the emulator. |
 | `tools/dmc_gen.py` | Rewrites `nes/nes_dmc.h`. Run after changing a sample. |
+| `setup.sh` | Fetches `deps/` and the toolchain. |
 | `test.sh` | Runs everything. The only command needed after a change. |
 | `deps/`, `build/` | Gitignored. See setup. |
 
 ## Setup (once per machine; `deps/` is not in git)
 
-```sh
-mkdir -p deps && cd deps
-git clone --depth 1 https://github.com/joakimeriksson/fm1-dock
-# fm1-emu prebuilt, from https://github.com/joakimeriksson/fm1-emu/releases (v0.5.1 used so far):
-mkdir fm1-emu && curl -fsSL <fm1-emu-X-linux-x86_64.tar.gz> | tar -xz -C fm1-emu
-# the host package, from https://github.com/joakimeriksson/fm1-dock/releases (v1.0.0), check it against SHA256SUMS:
-curl -fsSLO <fm1-dock-1.0.0.fwsc>
-```
-
-The JieLi toolchain goes to `~/.jieli/toolchain` via `deps/fm1-dock/tools/get_toolchain.sh`. The permission
-classifier blocks Claude from running that download: ask the user to run it with `!`.
+`./setup.sh` fetches fm1-dock, fm1-emu (to `deps/fm1-emu/fm1-live`, no version in the path), the host package and
+JieLi's toolchain. Versions are at its top. The permission classifier blocks Claude from running the toolchain
+download: if `~/.jieli/toolchain` is missing, ask the user to run `! ./setup.sh`.
 
 ## Test
 
@@ -39,14 +32,14 @@ classifier blocks Claude from running that download: ask the user to run it with
 ```
 
 Three stages: the engine natively, the build (`deps/fm1-dock/build/modules/nes.dock`), then the module in fm1-emu with
-cycle-accurate timing. Without the toolchain only the first stage runs. Expect about 31 native and 12 emulator checks,
-worst render load near 4 %.
+cycle-accurate timing. Without the toolchain only the first stage runs. Expect 32 native and 11 emulator checks,
+worst render load near 6 %.
 
 To see a screen, run the emulator headless and read `panel.png`:
 
 ```sh
-FM1_LIVE=$PWD/deps/fm1-emu/fm1-emu-0.5.1-linux-x86_64/fm1-live python3 deps/fm1-dock/tools/dock.py emu \
-  --fwsc deps/fm1-dock-1.0.0.fwsc --deploy deps/fm1-dock/build/modules/nes.dock --ms 10000 \
+FM1_LIVE=$PWD/deps/fm1-emu/fm1-live python3 deps/fm1-dock/tools/dock.py emu \
+  --fwsc deps/fm1-dock.fwsc --deploy deps/fm1-dock/build/modules/nes.dock --ms 10000 \
   --keys "8000:e6:6,9000:5,9100:5^" --out build/emu/shot
 ```
 
@@ -62,14 +55,14 @@ Emulator quirks that cost time before:
 ## Play it by hand
 
 ```sh
-deps/fm1-emu/fm1-emu-0.5.1-linux-x86_64/fm1-live --fwsc deps/fm1-dock-1.0.0.fwsc --flash build/flash.bin --midi all
+deps/fm1-emu/fm1-live --fwsc deps/fm1-dock.fwsc --flash build/flash.bin --midi all
 ```
 
 `build/flash.bin` must hold the current module **and** have it selected, or the host boots into SINE. After every
 rebuild, with no `fm1-live` window open (it writes the flash back on exit):
 
 ```sh
-L=$PWD/deps/fm1-emu/fm1-emu-0.5.1-linux-x86_64/fm1-live; D="python3 deps/fm1-dock/tools/dock.py emu --fwsc deps/fm1-dock-1.0.0.fwsc --flash build/flash.bin"
+L=$PWD/deps/fm1-emu/fm1-live; D="python3 deps/fm1-dock/tools/dock.py emu --fwsc deps/fm1-dock.fwsc --flash build/flash.bin"
 FM1_LIVE=$L $D --deploy deps/fm1-dock/build/modules/nes.dock --ms 12000 --out build/emu/flash
 # only for a new flash.bin or after a rename: pick the module (HOME, SELECT +4, SEL), wait for "settings saved"
 FM1_LIVE=$L $D --ms 6000 --keys "1500:8,1600:8^,2000:e0:4,2500:3,2600:3^" --out build/emu/pick

@@ -31,12 +31,10 @@ Like the real chip, the triangle has no volume, and pitch snaps to the chip's 11
 
 To build and test, on Linux x86_64:
 
-- A C compiler as `cc`, such as gcc (`sudo apt install gcc`)
-- Python 3
-- git, curl, and tar with xz support
-- JieLi's toolchain, the compiler for the FM-1's chip (setup below)
-- In `deps/`: the [fm1-dock](https://github.com/joakimeriksson/fm1-dock) source, the [fm1-emu](https://github.com/joakimeriksson/fm1-emu)
-  emulator 0.5.1 and the fm1-dock 1.0.0 firmware package (setup below)
+- A C compiler as `cc`, Python 3, git, curl, tar with xz, sha256sum
+  (Ubuntu: `sudo apt install gcc python3 git curl tar xz-utils coreutils`)
+- For the emulator window: ALSA and X11
+  (`sudo apt install libasound2t64 libx11-6 libxkbcommon0 libxcursor1 libxrandr2 libxi6`)
 - Optional: Pillow (`sudo apt install python3-pil`), for emulator screenshots
 
 To deploy to a real FM-1:
@@ -47,16 +45,14 @@ To deploy to a real FM-1:
 
 ## Setup
 
-Once per machine:
-
 ```sh
-mkdir -p deps && cd deps
-git clone --depth 1 https://github.com/joakimeriksson/fm1-dock
-mkdir fm1-emu && curl -fsSL https://github.com/joakimeriksson/fm1-emu/releases/download/v0.5.1/fm1-emu-0.5.1-linux-x86_64.tar.gz | tar -xz -C fm1-emu
-curl -fsSLO https://github.com/joakimeriksson/fm1-dock/releases/download/v1.0.0/fm1-dock-1.0.0.fwsc
-curl -fsSL https://github.com/joakimeriksson/fm1-dock/releases/download/v1.0.0/SHA256SUMS | grep '/fm1-dock-1.0.0.fwsc$' | sed 's| build/| |' | sha256sum -c
-sh fm1-dock/tools/get_toolchain.sh             # JieLi's toolchain, to ~/.jieli/toolchain
+./setup.sh
 ```
+
+It fetches the rest into `deps/`: the [fm1-dock](https://github.com/joakimeriksson/fm1-dock) source, the
+[fm1-emu](https://github.com/joakimeriksson/fm1-emu) emulator and the fm1-dock firmware package (checked against its
+published checksums). It also installs JieLi's toolchain, the compiler for the FM-1's chip, to `~/.jieli/toolchain`.
+Run it again after changing a version at its top; what is already there is kept.
 
 ## Build and test
 
