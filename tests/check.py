@@ -98,6 +98,38 @@ def native():
     ok("release 12 rings on, then ends", rms(x[a:b]) > 300 and max(map(abs, x[-4410:])) < 20, f"{rms(x[a:b]):.0f} then {max(map(abs, x[-4410:]))}")
     x = host("on", 0, 60, 127, "on", 0, 64, 127, "on", 0, 67, 127, "off", 0, 60, "off", 0, 64, "off", 0, 67, "r", 300)
     ok("POLY releases every key", max(map(abs, x[-4410:])) < 20, max(map(abs, x[-4410:])))
+    a = host("on", P, 69, 127, "r", 100, "on", P, 69, 127, "r", 50)[4410:5410]   # the same note again, 1 ms apart:
+    b = host("on", P, 69, 127, "r", 101, "on", P, 69, 127, "r", 50)[4454:5454]   # without the reset, 0.44 cycles off
+    r = sum(p * q for p, q in zip(a, b)) / math.sqrt(sum(p * p for p in a) * sum(q * q for q in b))
+    ok("a note restarts the pulse's steps", r > 0.95, f"{r:.2f}")
+    x = host("set", 16, 2, "on", P, 69, 127, "r", 500)[SR // 10:]
+    mid = (max(x) + min(x)) / 2
+    d = sum(v > mid for v in x) / len(x)
+    ok("duty2 gives pulse 2 its own duty (25 %)", 0.23 < d < 0.27, f"{d:.3f}")
+    x = host("set", 15, 3, "on", P, 69, 127, "r", 500)[SR // 5:]   # FALL from 50 %: 12.5 % after 1/15 s
+    mid = (max(x) + min(x)) / 2
+    d = sum(v > mid for v in x) / len(x)
+    ok("duty FALL ends at 12.5 %", 0.11 < d < 0.14, f"{d:.3f}")
+    x = host("on", 4, 36, 127, "r", 500)
+    ok("DMC plays a sample, then rests", rms(x[:SR // 5]) > 500 and max(map(abs, x[-2205:])) < 20, f"rms {rms(x[:SR // 5]):.0f} then {max(map(abs, x[-2205:]))}")
+    a, b = host("on", T, 57, 127, "r", 500), host("set", 17, 15, "on", T, 57, 127, "r", 500)
+    r = rms(b[4410:]) / rms(a[4410:])
+    ok("DAC 15 makes the triangle quieter", r < 0.75, f"{r:.2f} of DAC 0")
+    w = slice(int(0.21 * SR), int(0.29 * SR))   # echo 6: 0.2 s later, the note 0..0.1 s
+    a = host("set", 2, 1, "on", 0, 69, 127, "r", 100, "off", 0, 69, "r", 500)
+    b = host("set", 2, 1, "set", 18, 6, "on", 0, 69, 127, "r", 100, "off", 0, 69, "r", 500)
+    ok("echo plays pulse 1 again on pulse 2", rms(a[w]) < 20 and rms(b[w]) > 300 and max(map(abs, b[-2205:])) < 20, f"rms {rms(a[w]):.0f} -> {rms(b[w]):.0f}")
+    x = host("set", 2, 1, "set", 19, 8, "on", 0, 57, 127, "r", 300, "on", 0, 69, 127, "r", 600)
+    f1, f2 = freq(x[13230:15435]), freq(x[-4410:])
+    ok("glide slides to the new note", 230 < f1 < 400 and 438 < f2 < 443, f"{f1:.0f} Hz, then {f2:.1f} Hz")
+    x = host("set", 2, 5, "on", 0, 42, 127, "r", 300)       # DRUM: F# the closed hat
+    ok("DRUM hat is short", rms(x[:2205]) > 300 and max(map(abs, x[SR // 5:])) < 20, f"rms {rms(x[:2205]):.0f} then {max(map(abs, x[SR // 5:]))}")
+    x = host("set", 2, 5, "on", 0, 46, 127, "off", 0, 46, "r", 300)   # A# the open hat: its key up ignored
+    ok("DRUM plays out after the key up", rms(x[4410:8820]) > 200, f"rms {rms(x[4410:8820]):.0f}")
+    x = host("set", 2, 5, "on", 0, 36, 127, "r", 300)       # C the drivers' kick
+    ok("DRUM kick (triangle + noise), then rests", rms(x[:SR // 10]) > 500 and max(map(abs, x[-2205:])) < 20, f"rms {rms(x[:SR // 10]):.0f} then {max(map(abs, x[-2205:]))}")
+    x = host("set", 2, 5, "on", 0, 37, 127, "r", 300)       # C# the DMC's kick
+    ok("DRUM DMC kick", rms(x[:SR // 5]) > 500, f"rms {rms(x[:SR // 5]):.0f}")
 
 
 def emu(dock):
