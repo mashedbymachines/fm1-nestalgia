@@ -1,25 +1,29 @@
 # NESTALGIA
 
 A synth module for the M-VAVE FM-1 running the [fm1-dock](https://github.com/joakimeriksson/fm1-dock) firmware. It
-plays the NES sound chip (2A03): two pulses, a triangle and noise, with the chip's nonlinear mix.
+plays the NES sound chip (2A03): two pulses, a triangle, noise and the DMC's samples, with the chip's nonlinear mix.
 
 ## Controls
 
 | Control | Does |
 |---|---|
-| PRESETS | 20 sounds: leads, bass, arps, game effects, noise drums |
+| PRESETS | 24 sounds: leads, bass, arps, game effects, noise drums, a drum kit |
 | KNOB1..4 | duty, KEYS, detune, level (also CC 74, 71, 73, 72) |
 | ALGORITHM | arp chord |
 | SELECT | pitch sweep |
 | ENV | page: attack, decay, sustain, release |
 | ARP | page: chord, rate, sweep, order |
-| LFO | page: vibrato depth, rate, delay, duty stepping |
+| LFO | page: vibrato depth, rate, delay, duty movement (LFO, RISE, FALL, BUZZ) |
+| FX | page: pulse 2's own duty, echo, glide, DMC level |
 
-Press ENV, ARP or LFO again to go back to the main page.
+Press ENV, ARP, LFO or FX again to go back to the main page.
 
-KEYS picks what the keys play: POLY (pulse 1, pulse 2 and triangle share the notes), PULSE, TRI, NOISE or UNI (two
-detuned pulses). MIDI channels 2, 3 and 4 play pulse 2, triangle and noise. With KEYS on PULSE, channels 1..4 are the
-chip's four channels.
+KEYS picks what the keys play: POLY (pulse 1, pulse 2 and triangle share the notes), PULSE, TRI, NOISE, UNI (two
+detuned pulses) or DRUM (a kit on triangle, noise and DMC, by note name). MIDI channels 2..5 play pulse 2, triangle,
+noise and the DMC. With KEYS on PULSE, channels 1..5 are the chip's five channels.
+
+FX adds the tricks of NES sound drivers: echo (pulse 2 repeats pulse 1, later and softer), glide between notes, and the
+DMC level, which makes the triangle and noise quieter as games did.
 
 Like the real chip, the triangle has no volume, and pitch snaps to the chip's 11-bit timer, so notes are a little off.
 
