@@ -119,13 +119,3 @@ with a 2 s run on a copy of the flash: the log must show `nes: ready` and `activ
 - Each strip redraws only when its own state hash changes. Add new state to the right hash in `draw()`.
 - The four UI directions that were considered: https://claude.ai/artifact/BWx9j5PWYdmf6PrpGNiE4Y (C was built, D is
   the page look).
-
-## Not done
-
-- Nothing is saved across power-off (preset choice, knob edits). The host offers `load` / `save`, 240 bytes.
-- Presets (24, table in `nes.c`) and levels were never tuned by ear.
-- Noise ignores arp and sweep. Echo doesn't restart pulse 2's phase.
-- Never deployed to a real FM-1. Command: `uv run --with python-rtmidi deps/fm1-dock/tools/dock.py deploy <dock>`.
-  Only on the user's request.
-- "NES" is a Nintendo trademark; think about the name before publishing to the module catalog.
-- Internal names still say `nes` (folder, `nes.dock`, the `nes: ready` log line that `check.py` looks for).
