@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 /* The NES APU (2A03) as a playable synth: two pulses, the triangle, the noise, the chip's own mix.
  * No host in here: tests/nes_host.c builds it on a computer. Integers only, no 64-bit division. */
 #ifndef NES_ENGINE_H

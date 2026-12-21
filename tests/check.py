@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MIT
 """tests/check.py native   the engine alone (cc, no toolchain): pitch, duty, triangle, noise, levels
 tests/check.py emu NES.dock   the module in fm1-emu: starts, no fault, render load, sound per channel"""
 import math, os, re, struct, subprocess, sys, wave

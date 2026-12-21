@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 #include "nes_engine.h"
 
 /* NTSC CPU clock 1789773 Hz. A pulse of timer period P (= t + 1, 8..2048) sounds at CPU / (16 P), the

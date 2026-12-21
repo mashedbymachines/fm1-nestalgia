@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 /* The engine on this computer, for tests/check.py: 16-bit mono raw to stdout. Arguments, in order:
  *   set PARAM VAL | on CH KEY VEL | off CH KEY | r MS (render) */
 #include <stdio.h>

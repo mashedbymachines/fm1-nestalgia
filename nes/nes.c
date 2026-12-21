@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 /* NESTALGIA: the 2A03's two pulses, triangle and noise.
  *   keys / MIDI ch 1   what KEYS says: POLY (pulse 1, pulse 2, triangle share the keys), PULSE, TRI, NOISE, UNI
  *   MIDI ch 2, 3, 4    pulse 2, triangle, noise (with KEYS on PULSE: the chip's four channels on ch 1..4)
