@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: MIT */
 /* NESTALGIA: the 2A03's two pulses, triangle and noise.
- *   keys / MIDI ch 1   what KEYS says: POLY (pulse 1, pulse 2, triangle share the keys), PULSE, TRI, NOISE, UNI
- *   MIDI ch 2, 3, 4    pulse 2, triangle, noise (with KEYS on PULSE: the chip's four channels on ch 1..4)
+ *   keys / MIDI ch 1   what KEYS says: POLY (pulse 1, pulse 2, triangle share the keys), PULSE, TRI, NOISE, UNI, DRUM
+ *   MIDI ch 2, 3, 4, 5 pulse 2, triangle, noise, the DMC's samples (with KEYS on PULSE: the chip's channels on ch 1..5)
  *   PRESETS            a sound; the knobs then change it
  *   KNOB1 duty, KNOB2 KEYS, KNOB3 detune (UNI), KNOB4 level (CC 74 71 73 72 the same)
  *   ALGORITHM the arp's chord, SELECT sweep, on every page
  *   ENV                a page (a cartridge): KNOB1..4 attack, decay, sustain, release; ENV again: back
  *   ARP                a page: KNOB1..4 the arp's chord, rate, sweep, order
- *   LFO                a page: KNOB1..4 the vibrato's depth, rate, delay, and the duty stepping at that rate */
+ *   LFO                a page: KNOB1..4 the vibrato's depth, rate, delay, and how the duty moves
+ *   FX                 a page: KNOB1..4 pulse 2's own duty, the echo, the glide, the DMC's level */
 #include "hb_module.h"
 #include "nes_engine.h"
 
@@ -35,12 +36,18 @@ static const struct { const char *name; int8_t p[NES_NPARAM]; } PRESET[] = {
     {"NOISE HAT",   {2, 15, NES_NOISE,   0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
     {"NOISE SNARE", {2, 12, NES_NOISE,   0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
     {"EXPLOSION",   {2, 4, NES_NOISE,    0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
+    /*               duty decay keys     vib arp      sweep att sus rel rate det lvl vrate vdel order pwm          duty2 dac echo glide */
+    {"ECHO LEAD",   {1, 0, NES_PULSE,    4, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, 0,            0, 0, 5, 0}},
+    {"VOICED LEAD", {2, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, NES_PWM_RISE, 0, 0, 0, 0}},
+    {"GLIDE LEAD",  {0, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, 0,            0, 0, 0, 8}},
+    {"DRUM KIT",    {2, 0, NES_DRUM,     0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
 };
 #define NPRESET (sizeof PRESET / sizeof PRESET[0])
-enum { PG_PAD, PG_ENV, PG_ARP, PG_LFO, PG_N };
+enum { PG_PAD, PG_ENV, PG_ARP, PG_LFO, PG_FX, PG_N };
 static const uint8_t KNOB[PG_N][4] = {          /* KNOB1..4 by page */
     {NES_DUTY, NES_MODE, NES_DETUNE, NES_LEVEL}, {NES_ATTACK, NES_DECAY, NES_SUSTAIN, NES_RELEASE},
-    {NES_ARP, NES_RATE, NES_SWEEP, NES_ORDER}, {NES_VIB, NES_VRATE, NES_VDELAY, NES_PWM}};
+    {NES_ARP, NES_RATE, NES_SWEEP, NES_ORDER}, {NES_VIB, NES_VRATE, NES_VDELAY, NES_PWM},
+    {NES_DUTY2, NES_ECHO, NES_GLIDE, NES_DAC}};
 static uint32_t preset, page;
 
 static void load_preset(uint32_t i)
@@ -68,8 +75,8 @@ static void cc(uint32_t ch, uint32_t num, uint32_t val)
 static void ui(uint32_t ev, int32_t arg)
 {
     uint32_t id = HB_EV_ID(ev), p;
-    if (HB_EV_KIND(ev) == HB_EV_BTN_DOWN && (id == HB_BTN_ENV || id == HB_BTN_ARP || id == HB_BTN_LFO)) {
-        uint32_t pg = id == HB_BTN_ENV ? PG_ENV : id == HB_BTN_ARP ? PG_ARP : PG_LFO;
+    if (HB_EV_KIND(ev) == HB_EV_BTN_DOWN && (id == HB_BTN_ENV || id == HB_BTN_ARP || id == HB_BTN_LFO || id == HB_BTN_FX)) {
+        uint32_t pg = id == HB_BTN_ENV ? PG_ENV : id == HB_BTN_ARP ? PG_ARP : id == HB_BTN_LFO ? PG_LFO : PG_FX;
         page = page == pg ? PG_PAD : pg;
     }
     if (HB_EV_KIND(ev) != HB_EV_ENC || id > HB_ENC_PRESETS)
@@ -147,13 +154,14 @@ static void num(char *s, int32_t v, uint32_t sign, uint32_t two)   /* -99..99; t
 static const char *val(uint32_t p, char *n)     /* a param as the screen says it (n: room for a number) */
 {
     static const char *const DUTY[4] = {"12.5%", "25%", "50%", "75%"};
-    static const char *const MODE[NES_NMODE] = {"POLY", "PULSE", "TRI", "NOISE", "UNI"};
+    static const char *const MODE[NES_NMODE] = {"POLY", "PULSE", "TRI", "NOISE", "UNI", "DRUM"};
+    static const char *const PWM[NES_PWM_BUZZ + 1] = {"OFF", "LFO", "RISE", "FALL", "BUZZ"};
     static const char *const ARP[NES_NARP] = {"OFF", "OCT", "MAJ", "MIN", "5TH"};
     static const char *const ORDER[3] = {"UP", "DOWN", "BOTH"};
     int32_t v = nes_get(p);
     num(n, v, p == NES_SWEEP, 0);
     return p == NES_DUTY ? DUTY[v] : p == NES_MODE ? MODE[v] : p == NES_ARP ? ARP[v] : p == NES_ORDER ? ORDER[v]
-         : p == NES_PWM ? (v ? "ON" : "OFF") : p == NES_DECAY && !v ? "HOLD"
+         : p == NES_PWM ? PWM[v] : p == NES_DUTY2 ? (v ? DUTY[v - 1] : "SAME") : p == NES_DECAY && !v ? "HOLD"
          : v || p == NES_SUSTAIN || p == NES_DETUNE ? n : "OFF";
 }
 
@@ -196,7 +204,8 @@ static void trace(int32_t x0, int32_t x1, int32_t mid, int32_t top, int32_t w, u
 {
     static const uint8_t DUTY[4] = {0x02, 0x06, 0x1E, 0xF9};
     static const uint8_t ARPW[NES_NARP][4] = {{1, 16}, {2, 16, 8}, {3, 16, 13, 11}, {3, 16, 14, 11}, {2, 16, 11}};   /* widths / 16 */
-    int32_t mode = nes_get(NES_MODE), decay = nes_get(NES_DECAY), sweep = nes_get(NES_SWEEP);
+    int32_t mode = nes_get(NES_MODE) == NES_DRUM ? NES_NOISE : nes_get(NES_MODE);   /* the kit drawn as the noise */
+    int32_t decay = nes_get(NES_DECAY), sweep = nes_get(NES_SWEEP);
     const uint8_t *arp = ARPW[nes_get(NES_ARP)];
     uint32_t duty = DUTY[nes_get(NES_DUTY)], cyc = 0, lfsr = 0x2A5u;
     int32_t x = x0, prev = -1, v = 16;
@@ -241,7 +250,7 @@ static void draw_scope(uint32_t on)             /* rows 24..87: the scope, the t
         H->cv_pixel(x, 40, DARK);
     if (mode == NES_UNI)
         trace(26, 160, 40, 15, 33, ORANGE);
-    trace(26, 160, 40, 15, 30, mode == NES_TRIANGLE ? GREEN : mode == NES_NOISE ? GREY : CYAN);
+    trace(26, 160, 40, 15, 30, mode == NES_TRIANGLE ? GREEN : mode == NES_NOISE || mode == NES_DRUM ? GREY : CYAN);
     led(27, "TRI", on >> NES_TRI & 1u);
     led(45, "NOI", on >> NES_NOI & 1u);
 }
@@ -309,7 +318,7 @@ static void cart_top(void)
     H->cv_rect(56, 16, 160, 48, 0);
     txt(62, 22, n, YELLOW);
     txt_r(210, 22, PRESET[preset].name, MID);
-    txt_k(62, 38, page == PG_ENV ? "ENVELOPE" : page == PG_ARP ? "ARPEGGIO" : "VIBRATO", WHITE, 2);
+    txt_k(62, 38, page == PG_ENV ? "ENVELOPE" : page == PG_ARP ? "ARPEGGIO" : page == PG_LFO ? "VIBRATO" : "CHIP FX", WHITE, 2);
 }
 
 static void bar(int32_t x, int32_t w, int32_t level, uint16_t col)   /* a volume 0..15, three rows a step */
@@ -346,6 +355,22 @@ static void cart_art(void)
         if (nes_get(NES_PWM))                   /* the duty's steps under it */
             for (x = 62; x + per / 4 <= 210; x += per / 4 ? per / 4 : 1)
                 H->cv_rect(x, 54 - "\0\2\4\2"[(x - 62) / (per / 4 ? per / 4 : 1) & 3], per / 4 > 1 ? per / 4 - 1 : 1, 2, CYAN);
+    } else if (page == PG_FX) {                 /* pulse 1's duty, and pulse 2's under it: later by the echo, softer */
+        static const uint8_t DUTY[4] = {0x02, 0x06, 0x1E, 0xF9};
+        int32_t d2 = nes_get(NES_DUTY2), echo = nes_get(NES_ECHO), x, row;
+        for (row = 0; row < 2; row++) {
+            uint32_t duty = DUTY[row && d2 ? d2 - 1 : nes_get(NES_DUTY)];
+            int32_t x0 = 62 + (row ? echo * 4 : 0), h = row && echo ? 6 : 12, base = row ? 52 : 26, prev = base;
+            for (x = x0; x < 210; x++) {
+                int32_t y = (duty >> ((x - x0) / 3 & 7)) & 1u ? base - h : base;
+                H->cv_line(x - 1 < x0 ? x0 : x - 1, prev, x, y, row ? ORANGE : CYAN);
+                prev = y;
+            }
+        }
+        if (nes_get(NES_GLIDE))                 /* the glide: a slope between two notes */
+            H->cv_line(62, 4, 62 + 8 * nes_get(NES_GLIDE), 0, PINK);
+        if (nes_get(NES_DAC))                   /* the DMC's level: a bar at the right */
+            H->cv_rect(204, 57 - 3 * nes_get(NES_DAC), 6, 3 * nes_get(NES_DAC), YELLOW);
     } else {                                    /* the notes as a piano roll: a block a step, the sweep tilts them */
         static const uint8_t SEMI[NES_NARP][4] = {{1, 0}, {2, 0, 12}, {3, 0, 4, 7}, {3, 0, 3, 7}, {2, 0, 7}};
         const uint8_t *st = SEMI[nes_get(NES_ARP)];
@@ -365,9 +390,9 @@ static void cart_art(void)
 
 static void cart_plate(void)
 {
-    static const uint16_t STRIPE[3][3] = {{RED, ORANGE, YELLOW}, {BLUE, CYAN, GREEN}, {PURPLE, PINK, WHITE}};
-    static const char *const NAME[3][4] = {{"ATTACK", "DECAY", "SUSTAIN", "RELEASE"}, {"CHORD", "RATE", "SWEEP", "ORDER"},
-                                           {"DEPTH", "RATE", "DELAY", "PWM"}};
+    static const uint16_t STRIPE[4][3] = {{RED, ORANGE, YELLOW}, {BLUE, CYAN, GREEN}, {PURPLE, PINK, WHITE}, {GREEN, YELLOW, RED}};
+    static const char *const NAME[4][4] = {{"ATTACK", "DECAY", "SUSTAIN", "RELEASE"}, {"CHORD", "RATE", "SWEEP", "ORDER"},
+                                           {"DEPTH", "RATE", "DELAY", "PWM"}, {"DUTY2", "ECHO", "GLIDE", "DAC"}};
     int32_t i;
     cart(64, 0, 0);
     H->cv_rect(24, 0, 24, 20, GREY);            /* (no grooves beside the plate) */
@@ -396,6 +421,7 @@ static void draw(uint32_t full)
         H->led(HB_BTN_ENV, page == PG_ENV);
         H->led(HB_BTN_ARP, page == PG_ARP);
         H->led(HB_BTN_LFO, page == PG_LFO);
+        H->led(HB_BTN_FX, page == PG_FX);
         if (page != PG_PAD) { cart(24, 0, 1); H->cv_rect(24, 0, 192, 10, DARK); H->cv_blit(0, HB_TOP + 192); }
     }
     if (page != PG_PAD) {
