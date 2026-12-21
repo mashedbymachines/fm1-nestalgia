@@ -3,8 +3,6 @@
 A synth module for the M-VAVE FM-1 running the [fm1-dock](https://github.com/joakimeriksson/fm1-dock) firmware. It
 plays the NES sound chip (2A03): two pulses, a triangle and noise, with the chip's nonlinear mix.
 
-Never tried on a real FM-1 yet, only in [fm1-emu](https://github.com/joakimeriksson/fm1-emu).
-
 ## Controls
 
 | Control | Does |
@@ -43,8 +41,3 @@ Deploy the built module to an FM-1 that runs fm1-dock:
 uv run --with python-rtmidi deps/fm1-dock/tools/dock.py deploy deps/fm1-dock/build/modules/nes.dock
 ```
 
-## Not done
-
-- Nothing is saved across power-off.
-- Presets not tuned by ear yet.
-- No DMC channel.
