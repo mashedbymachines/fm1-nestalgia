@@ -27,9 +27,39 @@ DMC level, which makes the triangle and noise quieter as games did.
 
 Like the real chip, the triangle has no volume, and pitch snaps to the chip's 11-bit timer, so notes are a little off.
 
+## Prerequisites
+
+To build and test, on Linux x86_64:
+
+- A C compiler as `cc`, such as gcc (`sudo apt install gcc`)
+- Python 3
+- git, curl, and tar with xz support
+- JieLi's toolchain, the compiler for the FM-1's chip (setup below)
+- In `deps/`: the [fm1-dock](https://github.com/joakimeriksson/fm1-dock) source, the [fm1-emu](https://github.com/joakimeriksson/fm1-emu)
+  emulator 0.5.1 and the fm1-dock 1.0.0 firmware package (setup below)
+- Optional: Pillow (`sudo apt install python3-pil`), for emulator screenshots
+
+To deploy to a real FM-1:
+
+- An M-VAVE FM-1 running the fm1-dock firmware, connected by USB
+- [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`), which fetches `python-rtmidi`
+  for the deploy
+
+## Setup
+
+Once per machine:
+
+```sh
+mkdir -p deps && cd deps
+git clone --depth 1 https://github.com/joakimeriksson/fm1-dock
+mkdir fm1-emu && curl -fsSL https://github.com/joakimeriksson/fm1-emu/releases/download/v0.5.1/fm1-emu-0.5.1-linux-x86_64.tar.gz | tar -xz -C fm1-emu
+curl -fsSLO https://github.com/joakimeriksson/fm1-dock/releases/download/v1.0.0/fm1-dock-1.0.0.fwsc
+curl -fsSL https://github.com/joakimeriksson/fm1-dock/releases/download/v1.0.0/SHA256SUMS | grep '/fm1-dock-1.0.0.fwsc$' | sed 's| build/| |' | sha256sum -c
+sh fm1-dock/tools/get_toolchain.sh             # JieLi's toolchain, to ~/.jieli/toolchain
+```
+
 ## Build and test
 
-Set up `deps/` and the JieLi toolchain first, as described in [CLAUDE.md](CLAUDE.md). Then:
 
 ```sh
 ./test.sh
