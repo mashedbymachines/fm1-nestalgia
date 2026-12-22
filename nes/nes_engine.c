@@ -24,10 +24,10 @@ static struct {
     volatile uint32_t trig;                     /* counts note-ons: render restarts the envelope */
 } ch[NES_NCH];
 static volatile uint32_t dmc_smp, dmc_trig;     /* the DMC's sample, and its note-ons */
-static volatile int32_t param[NES_NPARAM] = {2, 0, NES_POLY, 0, 0, 0, 0, 0, 0, 2, 4, 15, 6, 0, 0, 0, 0, 0, 0, 0};
-const int8_t NES_LO[NES_NPARAM] = {0, 0, 0, 0, 0, -8, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0};
+static volatile int32_t param[NES_NPARAM] = {2, 0, NES_POLY, 0, 0, 0, 0, 0, 0, 2, 4, 15, 6, 0, 0, 0, 0, 0, 0, 0, 0};
+const int8_t NES_LO[NES_NPARAM] = {0, 0, 0, 0, 0, -8, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, -12};
 const int8_t NES_HI[NES_NPARAM] = {3, 15, NES_NMODE - 1, 15, NES_NARP - 1, 8, 15, 15, 15, 8, 15, 15, 15, 15, 2, NES_PWM_BUZZ,
-                                   4, 15, 15, 15};
+                                   4, 15, 15, 15, 12};
 #define NDMC (sizeof DMC / sizeof DMC[0])
 /* DRUM: the drums of the games' sound drivers, a step per 1/60 s frame on the triangle and the noise at once:
  * {triangle key (0 silent), noise rate (0 high, | 16 short), noise volume | (frames - 1) << 4} */
@@ -54,6 +54,9 @@ static const uint8_t KIT[12] = {               /* by key % 12: a DRUMS entry, or
 static volatile uint32_t drum_id, drum_trig;
 static const uint32_t ARP[NES_NARP][4] = {      /* steps, then each step's period ratio, 2^(-semitones / 12) Q16 */
     {1, 65536}, {2, 65536, 32768}, {3, 65536, 52016, 43740}, {3, 65536, 55109, 43740}, {2, 65536, 43740}};
+static const uint32_t SEMI[25] = {             /* START: 2^(-semitones / 12) Q16, -12..12 */
+    131072, 123715, 116772, 110218, 104032, 98193, 92682, 87480, 82570, 77936, 73562, 69433, 65536,
+    61858, 58386, 55109, 52016, 49097, 46341, 43740, 41285, 38968, 36781, 34716, 32768};
 static uint8_t key_of[NES_NCH];
 static uint32_t age_of[NES_NCH], ages;
 
@@ -181,7 +184,7 @@ void nes_render(int32_t *out, uint32_t n)
     uint32_t noi = ch[NES_NOI].per, ninc = NOISE_INC[noi & 15u], tap = noi & 16u ? 6u : 1u;
     uint32_t pwm = (uint32_t)param[NES_PWM], echo = 8u * (uint32_t)param[NES_ECHO], own2 = param[NES_DUTY2] != 0;
     uint32_t base[2] = {(uint32_t)param[NES_DUTY], own2 ? (uint32_t)param[NES_DUTY2] - 1u : (uint32_t)param[NES_DUTY]};
-    int32_t tri_lfo, vib = param[NES_VIB], sweep = param[NES_SWEEP], glide = param[NES_GLIDE];
+    int32_t tri_lfo, vib = param[NES_VIB], sweep = param[NES_SWEEP], glide = param[NES_GLIDE], start = param[NES_START];
     const uint32_t *arp = ARP[param[NES_ARP]];
 
     lfo += n * 97392u * (uint32_t)param[NES_VRATE];   /* 2^32 / 44100 a frame for 1 Hz */
@@ -217,10 +220,16 @@ void nes_render(int32_t *out, uint32_t n)
             int32_t p = (int32_t)(sp[c] >> 8);
             if (sweep && (p < 8 || p > 2048))
                 mute[c] = 1;                    /* swept out of the timer's range: the chip mutes it too */
-            uint32_t st = tick[c] / rate, ns = arp[0];
-            if (order == 2u && ns > 2u) { st %= 2u * ns - 2u; if (st >= ns) st = 2u * ns - 2u - st; }   /* up and down */
-            else st = order == 1u ? ns - 1u - st % ns : st % ns;
-            p = (int32_t)(((uint32_t)p * arp[1u + st]) >> 16);
+            uint32_t st = tick[c] / rate, ns = arp[0], r;
+            if (start && st == 0u)
+                r = SEMI[start + 12];           /* START: the first step only, then the arp from its own first */
+            else {
+                st -= start != 0;
+                if (order == 2u && ns > 2u) { st %= 2u * ns - 2u; if (st >= ns) st = 2u * ns - 2u - st; }   /* up and down */
+                else st = order == 1u ? ns - 1u - st % ns : st % ns;
+                r = arp[1u + st];
+            }
+            p = (int32_t)(((uint32_t)p * r) >> 16);
             if (tick[c] >= vdelay)
                 p += (p * vib * tri_lfo) >> 15;
             inc[c] = (K16 / (uint32_t)(p < 8 ? 8 : p)) << (c == NES_TRI ? 3 : 4);

@@ -122,6 +122,9 @@ def native():
     x = host("set", 2, 1, "set", 19, 8, "on", 0, 57, 127, "r", 300, "on", 0, 69, 127, "r", 600)
     f1, f2 = freq(x[13230:15435]), freq(x[-4410:])
     ok("glide slides to the new note", 230 < f1 < 400 and 438 < f2 < 443, f"{f1:.0f} Hz, then {f2:.1f} Hz")
+    x = host("set", 2, 1, "set", 9, 8, "set", 20, 12, "on", 0, 69, 127, "r", 500)   # START +12, a step 133 ms
+    f1, f2 = freq(x[441:5292]), freq(x[-4410:])
+    ok("START plays the first step an octave up, once", 870 < f1 < 890 and 436 < f2 < 444, f"{f1:.0f} Hz, then {f2:.1f} Hz")
     x = host("set", 2, 5, "on", 0, 42, 127, "r", 300)       # DRUM: F# the closed hat
     ok("DRUM hat is short", rms(x[:2205]) > 300 and max(map(abs, x[SR // 5:])) < 20, f"rms {rms(x[:2205]):.0f} then {max(map(abs, x[SR // 5:]))}")
     x = host("set", 2, 5, "on", 0, 46, 127, "off", 0, 46, "r", 300)   # A# the open hat: its key up ignored

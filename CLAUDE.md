@@ -32,7 +32,7 @@ download: if `~/.jieli/toolchain` is missing, ask the user to run `! ./setup.sh`
 ```
 
 Three stages: the engine natively, the build (`deps/fm1-dock/build/modules/nes.dock`), then the module in fm1-emu with
-cycle-accurate timing. Without the toolchain only the first stage runs. Expect 32 native and 11 emulator checks,
+cycle-accurate timing. Without the toolchain only the first stage runs. Expect 33 native and 11 emulator checks,
 worst render load near 6 %.
 
 To see a screen, run the emulator headless and read `panel.png`:
@@ -97,7 +97,8 @@ with a 2 s run on a copy of the flash: the log must show `nes: ready` and `activ
   per 1/60 s frame on the triangle and noise together (`D_KICK` ...). A drum takes both channels and cuts the last
   one, as on the chip. A drum ignores the key up.
 - Driver tricks: echo (pulse 2 replays pulse 1 later at half volume; POLY then skips pulse 2), duty macros on the
-  PWM param (RISE, FALL, BUZZ), glide (portamento, per channel).
+  PWM param (RISE, FALL, BUZZ), glide (portamento, per channel),
+  START (each note's first arp step, once, some semitones off: COIN's jump, the octave blip).
 - Comments marked `ponytail:` name known shortcuts (pulse aliasing at high notes, noise decimation).
 
 ## Screen

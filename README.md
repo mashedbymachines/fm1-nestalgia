@@ -7,12 +7,12 @@ plays the NES sound chip (2A03): two pulses, a triangle, noise and the DMC's sam
 
 | Control | Does |
 |---|---|
-| PRESETS | 24 sounds: leads, bass, arps, game effects, noise drums, a drum kit |
+| PRESETS | 31 sounds: leads, bass, arps, game effects, noise drums, a drum kit |
 | KNOB1..4 | duty, KEYS, detune, level (also CC 74, 71, 73, 72) |
 | ALGORITHM | arp chord |
 | SELECT | pitch sweep |
 | ENV | page: attack, decay, sustain, release |
-| ARP | page: chord, rate, sweep, order |
+| ARP | page: chord, rate, start (a one-off first step, in semitones), order |
 | LFO | page: vibrato depth, rate, delay, duty movement (LFO, RISE, FALL, BUZZ) |
 | FX | page: pulse 2's own duty, echo, glide, DMC level |
 

@@ -41,12 +41,19 @@ static const struct { const char *name; int8_t p[NES_NPARAM]; } PRESET[] = {
     {"VOICED LEAD", {2, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, NES_PWM_RISE, 0, 0, 0, 0}},
     {"GLIDE LEAD",  {0, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, 0,            0, 0, 0, 8}},
     {"DRUM KIT",    {2, 0, NES_DRUM,     0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
+    {"PULSE BASS",  {1, 6, NES_PULSE,    0, 0,           0, 0, 6, 3, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
+    {"BELL",        {0, 10, NES_PULSE,   0, 0,           0, 0, 0, 8, 2,  4, 15, 6, 0, 0, 0,            0, 0, 4, 0}},
+    {"BRASS",       {1, 4, NES_POLY,     4, 0,           0, 4, 10, 4, 2, 4, 15, 6, 8, 0, NES_PWM_RISE, 0, 0, 0, 0}},
+    {"BLIP",        {2, 15, NES_PULSE,   0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
+    {"HURT",        {1, 9, NES_PULSE,    0, 0,          -4, 0, 0, 0, 2,  4, 15, 6, 0, 0, NES_PWM_BUZZ, 0, 0, 0, 0}},
+    {"COIN",        {1, 5, NES_PULSE,    0, 0,           0, 0, 0, 6, 4,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0, -5}},
+    {"WIND",        {2, 0, NES_NOISE,    0, 0,           0, 12, 15, 12, 2, 4, 15, 6, 0, 0, 0,          0, 0, 0, 0}},
 };
 #define NPRESET (sizeof PRESET / sizeof PRESET[0])
 enum { PG_PAD, PG_ENV, PG_ARP, PG_LFO, PG_FX, PG_N };
 static const uint8_t KNOB[PG_N][4] = {          /* KNOB1..4 by page */
     {NES_DUTY, NES_MODE, NES_DETUNE, NES_LEVEL}, {NES_ATTACK, NES_DECAY, NES_SUSTAIN, NES_RELEASE},
-    {NES_ARP, NES_RATE, NES_SWEEP, NES_ORDER}, {NES_VIB, NES_VRATE, NES_VDELAY, NES_PWM},
+    {NES_ARP, NES_RATE, NES_START, NES_ORDER}, {NES_VIB, NES_VRATE, NES_VDELAY, NES_PWM},
     {NES_DUTY2, NES_ECHO, NES_GLIDE, NES_DAC}};
 static uint32_t preset, page;
 
@@ -159,7 +166,7 @@ static const char *val(uint32_t p, char *n)     /* a param as the screen says it
     static const char *const ARP[NES_NARP] = {"OFF", "OCT", "MAJ", "MIN", "5TH"};
     static const char *const ORDER[3] = {"UP", "DOWN", "BOTH"};
     int32_t v = nes_get(p);
-    num(n, v, p == NES_SWEEP, 0);
+    num(n, v, p == NES_SWEEP || p == NES_START, 0);
     return p == NES_DUTY ? DUTY[v] : p == NES_MODE ? MODE[v] : p == NES_ARP ? ARP[v] : p == NES_ORDER ? ORDER[v]
          : p == NES_PWM ? PWM[v] : p == NES_DUTY2 ? (v ? DUTY[v - 1] : "SAME") : p == NES_DECAY && !v ? "HOLD"
          : v || p == NES_SUSTAIN || p == NES_DETUNE ? n : "OFF";
@@ -381,6 +388,10 @@ static void cart_art(void)
             if (order == 2 && ns > 2u) { i %= 2u * ns - 2u; if (i >= ns) i = 2u * ns - 2u - i; }
             else i = order == 1 ? ns - 1u - i % ns : i % ns;
             y = (sweep < 0 ? 12 : 50) - st[1u + i] * 3 - k * sweep;
+            if (k == 0) {                       /* START moves the first block only, kept on the label */
+                y -= nes_get(NES_START) * 3;
+                y = y < 2 ? 2 : y > 52 ? 52 : y;
+            }
             if (y < 2 || y > 52)
                 break;                          /* swept out of range: the note ends */
             H->cv_rect(x, y, (x + w > 210 ? 210 - x : w) - 1, 4, CYAN);
@@ -391,7 +402,7 @@ static void cart_art(void)
 static void cart_plate(void)
 {
     static const uint16_t STRIPE[4][3] = {{RED, ORANGE, YELLOW}, {BLUE, CYAN, GREEN}, {PURPLE, PINK, WHITE}, {GREEN, YELLOW, RED}};
-    static const char *const NAME[4][4] = {{"ATTACK", "DECAY", "SUSTAIN", "RELEASE"}, {"CHORD", "RATE", "SWEEP", "ORDER"},
+    static const char *const NAME[4][4] = {{"ATTACK", "DECAY", "SUSTAIN", "RELEASE"}, {"CHORD", "RATE", "START", "ORDER"},
                                            {"DEPTH", "RATE", "DELAY", "PWM"}, {"DUTY2", "ECHO", "GLIDE", "DAC"}};
     int32_t i;
     cart(64, 0, 0);
