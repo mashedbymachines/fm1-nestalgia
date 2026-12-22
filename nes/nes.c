@@ -493,11 +493,12 @@ static void draw(uint32_t full)
     if (full || page != d_page) {
         d_page = page;
         d_name = d_par = d_scope = d_pad = ~0u;
-        H->led(HB_BTN_ENV, page == PG_ENV);
-        H->led(HB_BTN_ARP, page == PG_ARP);
-        H->led(HB_BTN_LFO, page == PG_LFO);
-        H->led(HB_BTN_FX, page == PG_FX);
-        H->led(HB_BTN_SAVE, arm);
+        H->led(HB_BTN_ENV, page == PG_ENV ? 1u : 2u);   /* 2: the glow, a page to open */
+        H->led(HB_BTN_ARP, page == PG_ARP ? 1u : 2u);
+        H->led(HB_BTN_LFO, page == PG_LFO ? 1u : 2u);
+        H->led(HB_BTN_FX, page == PG_FX ? 1u : 2u);
+        H->led(HB_BTN_SAVE, arm ? 1u : 2u);
+        H->led(HB_BTN_HOME, page == PG_PAD ? 1u : 2u);   /* (pressed, it is the host's: the picker) */
         if (page != PG_PAD) { cart(24, 0, 1); H->cv_rect(24, 0, 192, 10, DARK); H->cv_blit(0, HB_TOP + 192); }
     }
     if (page != PG_PAD) {
@@ -510,7 +511,7 @@ static void draw(uint32_t full)
         return;
     }
     if (scope != d_scope) { d_scope = scope; draw_scope(on); H->cv_blit(0, HB_TOP); }
-    if (name != d_name) { d_name = name; draw_name(); H->led(HB_BTN_SAVE, arm); H->cv_blit(0, HB_TOP + 64); }
+    if (name != d_name) { d_name = name; draw_name(); H->led(HB_BTN_SAVE, arm ? 1u : 2u); H->cv_blit(0, HB_TOP + 64); }
     if (pad != d_pad) { d_pad = pad; draw_pad(on); H->cv_blit(0, HB_TOP + 88); }
     if (par != d_par) { d_par = par; draw_params(); H->cv_blit(0, HB_TOP + 152); }
 }
