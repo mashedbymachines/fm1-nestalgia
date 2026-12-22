@@ -17,6 +17,7 @@ https://joakimeriksson.github.io/fm1-dock/develop.html
 | `tools/dmc_gen.py` | Rewrites `nes/nes_dmc.h`. Run after changing a sample. |
 | `setup.sh` | Fetches `deps/` and the toolchain. |
 | `test.sh` | Runs everything. The only command needed after a change. |
+| `docs/` | README screenshots: the screen cropped from `panel.png` (370, 42, 850, 522). Retake after a screen change. |
 | `deps/`, `build/` | Gitignored. See setup. |
 
 ## Setup (once per machine; `deps/` is not in git)

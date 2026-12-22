@@ -3,6 +3,8 @@
 A synth module for the M-VAVE FM-1 running the [fm1-dock](https://github.com/joakimeriksson/fm1-dock) firmware. It
 plays the NES sound chip (2A03): two pulses, a triangle, noise and the DMC's samples, with the chip's nonlinear mix.
 
+<p align="center"><img src="docs/home.png" width="240" alt="The main screen: the scope, the preset's name, the arp and sweep, the four knobs"></p>
+
 ## Features
 
 **The chip's five channels**, as on the NES:
@@ -67,6 +69,13 @@ presets in the Presets box on the [fm1-dock page](https://joakimeriksson.github.
 | FX | page: pulse 2's own duty, echo, glide, DMC level |
 
 ENV, ARP, LFO and FX open a page; press the same button again to go back. The buttons glow when they can be pressed.
+
+<p align="center">
+  <img src="docs/env.png" width="200" alt="ENV page: the envelope's shape">
+  <img src="docs/arp.png" width="200" alt="ARP page: the arpeggio as a piano roll">
+  <img src="docs/lfo.png" width="200" alt="LFO page: vibrato and the duty macro">
+  <img src="docs/fx.png" width="200" alt="FX page: echo, pulse 2's duty, glide, DMC level">
+</p>
 
 **MIDI**: channel 1 plays as KEYS says. Channels 2..5 play pulse 2, the triangle, the noise and the DMC on their own,
 so with KEYS on PULSE, channels 1..5 are the chip's five channels, as a tracker or a DAW would drive them.
