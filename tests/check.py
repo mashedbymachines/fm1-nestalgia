@@ -135,30 +135,36 @@ def native():
     ok("DRUM DMC kick", rms(x[:SR // 5]) > 500, f"rms {rms(x[:SR // 5]):.0f}")
 
 
+SHIFT = 1000   # ms: the script and its windows start later, as the deploy grows (8.2 s at 15.6 KB)
+
+
 def emu(dock):
     out = ROOT / "build/emu/nes"
     keys = ("8000:m90457f,9000:m804500,"        # ch 1 (POLY -> pulse 1) A4
             "9200:m92457f,10200:m824500,"       # ch 3 triangle A4
             "10400:m93407f,11000:m834000,"      # ch 4 noise
             "11200:e3:1,11400:20,12000:20^,"    # KNOB2 -> KEYS PULSE, then a panel key
-            "12300:e6:6,12600:e1:1,12900:e0:2,13200:m913c7f")   # preset 7 (HOLLOW), ALGORITHM arp MAJ -> MIN, SELECT sweep +2, pulse 2 lit
+            "12300:e6:6,12600:e1:1,12900:e0:2,13200:m913c7f,"   # preset 7 (HOLLOW), ALGORITHM arp MAJ -> MIN, SELECT sweep +2, pulse 2 lit
+            "13500:9,13600:9^,13800:e6:1,14100:9,14200:9^")   # SAVE, PRESETS: slot 8, SAVE: the sound into PLUCK
+    keys = ",".join(f"{int(t) + SHIFT}:{e}" for t, e in (k.split(":", 1) for k in keys.split(",")))
     env = dict(os.environ, FM1_STRICT="1")
     env.setdefault("FM1_LIVE", str(ROOT / "deps/fm1-emu/fm1-live"))
     subprocess.run([sys.executable, DOCK / "tools/dock.py", "emu", "--fwsc", ROOT / "deps/fm1-dock.fwsc",
-                    "--deploy", dock, "--ms", "13500", "--keys", keys, "--out", out], check=True, env=env)
+                    "--deploy", dock, "--ms", str(15000 + SHIFT), "--keys", keys, "--out", out], check=True, env=env)
     log = (out / "log.txt").read_text()
     ok("module started", "nes: ready" in log and re.search(r"started \w+\n\d+ NESTALGIA", log), "log")
     ok("no fault", "strikes: none" in log, "strikes: none")
+    ok("SAVE, PRESETS, SAVE saves to the slot picked", "nes: saved to 00000008" in log, "nes: saved to 8")
     m = re.search(r"worst \d+ \(([\d.]+) %\), (\d+) overruns", log)
     ok("render load under 80 %", m and float(m[1]) < 80 and m[2] == "0", m and f"worst {m[1]} %, {m[2]} overruns")
     with wave.open(str(out / "audio.wav")) as w:
         raw = w.readframes(w.getnframes())
     x = struct.unpack(f"<{len(raw) // 2}h", raw)[::2]
 
-    late = 13.5 - len(x) / SR                   # the recording starts after the boot: script time - late
+    late = (15000 + SHIFT) / 1000 - len(x) / SR                   # the recording starts after the boot: script time - late
 
     def win(a, b):
-        return x[int((a - late) * SR):int((b - late) * SR)]
+        return x[int((a + SHIFT / 1000 - late) * SR):int((b + SHIFT / 1000 - late) * SR)]
     ok("no thump when the module starts", max(map(abs, win(2.5, 7.9))) < 30, max(map(abs, win(2.5, 7.9))))
     ok("silent before the first note", rms(win(7, 7.9)) < 30, f"{rms(win(7, 7.9)):.0f}")
     f = freq(win(8.2, 8.9))

@@ -60,12 +60,51 @@ static const uint8_t KNOB[PG_N][4] = {          /* KNOB1..4 by page */
     {NES_DUTY2, NES_ECHO, NES_GLIDE, NES_DAC}};
 static uint32_t preset, page;
 
+/* the presets as played, in the module's flash bank: SAVE, PRESETS for the slot, SAVE again overwrites it.
+ * shortcut: a new param or preset count makes the bank's presets the factory's again; keep them if users ask */
+#define USR_MAGIC (0x4E450000u | (uint32_t)NPRESET << 8 | NES_NPARAM)
+static struct { uint32_t magic; int8_t p[NPRESET][NES_NPARAM]; } usr;
+static uint32_t arm, arm_slot, said_at;         /* SAVE asked (for arm_slot); SAVED shows until said_at */
+
 static void load_preset(uint32_t i)
 {
     uint32_t p;
     preset = i;
     for (p = 0; p < NES_NPARAM; p++)
-        nes_set(p, PRESET[i].p[p]);
+        nes_set(p, usr.p[i][p]);
+}
+
+static void usr_load(void)
+{
+    uint32_t i, p;
+    if (HB_HOST_HAS(H, bank_load) && !H->bank_load(&usr, sizeof usr) && usr.magic == USR_MAGIC) {
+        H->log("nes: presets from the bank");
+        return;
+    }
+    for (i = 0; i < NPRESET; i++)
+        for (p = 0; p < NES_NPARAM; p++)
+            usr.p[i][p] = PRESET[i].p[p];
+}
+
+static void save_do(void)                       /* the sound as it plays into arm_slot; a failed save changes nothing */
+{
+    int8_t was[NES_NPARAM];
+    uint32_t p, s = arm_slot;
+    arm = 0;
+    for (p = 0; p < NES_NPARAM; p++) {
+        was[p] = usr.p[s][p];
+        usr.p[s][p] = (int8_t)nes_get(p);
+    }
+    usr.magic = USR_MAGIC;
+    if (!HB_HOST_HAS(H, bank_save) || H->bank_save(&usr, sizeof usr)) {
+        for (p = 0; p < NES_NPARAM; p++)
+            usr.p[s][p] = was[p];
+        H->log("nes: not saved");               /* (the host says NOT SAVED on the screen) */
+        return;
+    }
+    preset = s;
+    said_at = H->ms() + 1500u;
+    H->log_u32("nes: saved to", s + 1u);
 }
 
 static void note(uint32_t ch, uint32_t key, uint32_t vel) { nes_note(ch, key, vel); }
@@ -85,6 +124,16 @@ static void cc(uint32_t ch, uint32_t num, uint32_t val)
 static void ui(uint32_t ev, int32_t arg)
 {
     uint32_t id = HB_EV_ID(ev), p;
+    if (HB_EV_KIND(ev) == HB_EV_BTN_DOWN && id == HB_BTN_SAVE) {   /* SAVE asks, on the main page; SAVE again saves */
+        if (arm)
+            save_do();
+        else {
+            arm = 1; arm_slot = preset; said_at = 0; page = PG_PAD;
+        }
+        return;
+    }
+    if (HB_EV_KIND(ev) == HB_EV_BTN_DOWN)
+        arm = 0;                                /* any other button: no */
     if (HB_EV_KIND(ev) == HB_EV_BTN_DOWN && (id == HB_BTN_ENV || id == HB_BTN_ARP || id == HB_BTN_LFO || id == HB_BTN_FX)) {
         uint32_t pg = id == HB_BTN_ENV ? PG_ENV : id == HB_BTN_ARP ? PG_ARP : id == HB_BTN_LFO ? PG_LFO : PG_FX;
         page = page == pg ? PG_PAD : pg;
@@ -92,8 +141,12 @@ static void ui(uint32_t ev, int32_t arg)
     if (HB_EV_KIND(ev) != HB_EV_ENC || id > HB_ENC_PRESETS)
         return;
     if (id == HB_ENC_PRESETS) {
-        int32_t i = ((int32_t)preset + arg) % (int32_t)NPRESET;
-        load_preset((uint32_t)(i < 0 ? i + (int32_t)NPRESET : i));
+        int32_t i = ((int32_t)(arm ? arm_slot : preset) + arg) % (int32_t)NPRESET;
+        i = i < 0 ? i + (int32_t)NPRESET : i;
+        if (arm)
+            arm_slot = (uint32_t)i;             /* the slot to save to: the sound stays */
+        else
+            load_preset((uint32_t)i);
         return;
     }
     p = id == HB_ENC_SELECT ? NES_SWEEP : id == HB_ENC_ALGORITHM ? NES_ARP : KNOB[page][id - HB_ENC_KNOB1];
@@ -265,10 +318,15 @@ static void draw_scope(uint32_t on)             /* rows 24..87: the scope, the t
     led(45, "NOI", on >> NES_NOI & 1u);
 }
 
-static void draw_name(void)                     /* rows 88..111 */
+static void draw_name(void)                     /* rows 88..111: the name, or SAVE's question, then its answer */
 {
+    char s[24];
+    const char *a = arm ? "SAVE TO " : said_at ? "SAVED " : "", *b = PRESET[arm ? arm_slot : preset].name;
+    char *d = s;
+    while (*a) *d++ = *a++;
+    while ((*d++ = *b++)) {}
     strip(24);
-    txt_c(120, 8, PRESET[preset].name, RED);
+    txt_c(120, 8, s, arm ? YELLOW : said_at ? GREEN : RED);
     H->cv_rect(20, 20, 200, 2, DARK);
 }
 
@@ -279,7 +337,7 @@ static void draw_pad(uint32_t on)               /* rows 112..175: the cross (the
     strip(64);
     H->cv_rect(44, 8, 16, 48, MID);
     H->cv_rect(28, 24, 48, 16, MID);
-    num(n, (int32_t)preset + 1, 0, 1);
+    num(n, (int32_t)(arm ? arm_slot : preset) + 1, 0, 1);
     txt(44, 29, n, 0);
     txt(94, 12, "ARP", RED); txt(128, 12, "SWP", RED);
     pill(92, 26); pill(126, 26);
@@ -424,11 +482,14 @@ static void cart_plate(void)
 static void draw(uint32_t full)
 {
     static uint32_t d_page = ~0u, d_name, d_par, d_scope, d_pad;
-    uint32_t par = 0, on = nes_active(), p, scope, pad;
+    uint32_t par = 0, on = nes_active(), p, scope, pad, name;
+    if (said_at && (int32_t)(H->ms() - said_at) >= 0)
+        said_at = 0;
+    name = (arm ? arm_slot : preset) | arm << 8 | (said_at != 0) << 9;
     for (p = 0; p < NES_NPARAM; p++)
         par = par * 31u + (uint32_t)(nes_get(p) + 8);
     scope = par << 2 | on >> 2;                 /* (its lights: the triangle, the noise) */
-    pad = (uint32_t)nes_get(NES_ARP) << 12 | (uint32_t)(nes_get(NES_SWEEP) + 8) << 7 | preset << 2 | (on & 3u);
+    pad = (uint32_t)nes_get(NES_ARP) << 12 | (uint32_t)(nes_get(NES_SWEEP) + 8) << 7 | (name & 255u) << 2 | (on & 3u);
     if (full || page != d_page) {
         d_page = page;
         d_name = d_par = d_scope = d_pad = ~0u;
@@ -436,6 +497,7 @@ static void draw(uint32_t full)
         H->led(HB_BTN_ARP, page == PG_ARP);
         H->led(HB_BTN_LFO, page == PG_LFO);
         H->led(HB_BTN_FX, page == PG_FX);
+        H->led(HB_BTN_SAVE, arm);
         if (page != PG_PAD) { cart(24, 0, 1); H->cv_rect(24, 0, 192, 10, DARK); H->cv_blit(0, HB_TOP + 192); }
     }
     if (page != PG_PAD) {
@@ -448,7 +510,7 @@ static void draw(uint32_t full)
         return;
     }
     if (scope != d_scope) { d_scope = scope; draw_scope(on); H->cv_blit(0, HB_TOP); }
-    if (preset != d_name) { d_name = preset; draw_name(); H->cv_blit(0, HB_TOP + 64); }
+    if (name != d_name) { d_name = name; draw_name(); H->led(HB_BTN_SAVE, arm); H->cv_blit(0, HB_TOP + 64); }
     if (pad != d_pad) { d_pad = pad; draw_pad(on); H->cv_blit(0, HB_TOP + 88); }
     if (par != d_par) { d_par = par; draw_params(); H->cv_blit(0, HB_TOP + 152); }
 }
@@ -456,6 +518,7 @@ static void draw(uint32_t full)
 static int init(const hb_host_t *h)
 {
     H = h;
+    usr_load();
     load_preset(0);
     page = PG_PAD;
     H->log("nes: ready");

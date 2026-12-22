@@ -8,6 +8,7 @@ plays the NES sound chip (2A03): two pulses, a triangle, noise and the DMC's sam
 | Control | Does |
 |---|---|
 | PRESETS | 31 sounds, in groups: synths (leads, pads, arps), bass, noise and drums, game effects |
+| SAVE | keeps your changes: SAVE, PRESETS to pick the preset to overwrite, SAVE again (any other button cancels) |
 | KNOB1..4 | duty, KEYS, detune, level (also CC 74, 71, 73, 72) |
 | ALGORITHM | arp chord |
 | SELECT | pitch sweep |
@@ -17,6 +18,9 @@ plays the NES sound chip (2A03): two pulses, a triangle, noise and the DMC's sam
 | FX | page: pulse 2's own duty, echo, glide, DMC level |
 
 Press ENV, ARP, LFO or FX again to go back to the main page.
+
+Saved presets stay over power-off. To get the factory presets back, erase NESTALGIA's presets in the Presets box on
+the [fm1-dock page](https://joakimeriksson.github.io/fm1-dock/).
 
 KEYS picks what the keys play: POLY (pulse 1, pulse 2 and triangle share the notes), PULSE, TRI, NOISE, UNI (two
 detuned pulses) or DRUM (a kit on triangle, noise and DMC, by note name). MIDI channels 2..5 play pulse 2, triangle,

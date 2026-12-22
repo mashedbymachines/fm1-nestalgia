@@ -32,7 +32,7 @@ download: if `~/.jieli/toolchain` is missing, ask the user to run `! ./setup.sh`
 ```
 
 Three stages: the engine natively, the build (`deps/fm1-dock/build/modules/nes.dock`), then the module in fm1-emu with
-cycle-accurate timing. Without the toolchain only the first stage runs. Expect 33 native and 11 emulator checks,
+cycle-accurate timing. Without the toolchain only the first stage runs. Expect 33 native and 12 emulator checks,
 worst render load near 6 %.
 
 To see a screen, run the emulator headless and read `panel.png`:
@@ -49,7 +49,8 @@ note keys 14+k), `ms:eN:clicks` encoder (SELECT 0, ALGORITHM 1, KNOB1..4 2..5, P
 Emulator quirks that cost time before:
 
 - The WAV starts about 0.45 s after the script clock. `check.py` corrects with `late`.
-- Input is ignored for about 5 s after a fresh `--deploy`. Script events from 8000 ms on.
+- Input is ignored for about 5 s after a fresh `--deploy`, and the deploy grows with the module (8.2 s at 15.6 KB).
+  `check.py`'s `SHIFT` moves its whole script later: raise it when the first emulator checks find silence.
 - Encoder events 30 ms apart get lost. Leave 300 ms between them.
 
 ## Play it by hand
@@ -110,6 +111,8 @@ with a 2 s run on a copy of the flash: the log must show `nes: ready` and `activ
 - Main page is a control pad. ENV, ARP, LFO and FX buttons open cartridge-style pages and close them again.
   `KNOB[page][4]` maps KNOB1..4 per page; no parameter is on two pages. ALGORITHM (arp chord), SELECT (sweep) and
   PRESETS work on every page.
+- SAVE (main page) overwrites a preset with the sound as it plays: `usr` in `nes.c`, the module's flash bank. A new
+  param or preset count changes `USR_MAGIC`, and the presets go back to the factory's.
 - Each strip redraws only when its own state hash changes. Add new state to the right hash in `draw()`.
 - The four UI directions that were considered: https://claude.ai/artifact/BWx9j5PWYdmf6PrpGNiE4Y (C was built, D is
   the page look).
