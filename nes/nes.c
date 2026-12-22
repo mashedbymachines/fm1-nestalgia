@@ -15,39 +15,42 @@
 static const hb_host_t *H;
 
 static const struct { const char *name; int8_t p[NES_NPARAM]; } PRESET[] = {
-    /*               duty decay keys     vib arp      sweep att sus rel rate det lvl vrate vdel order pwm */
+    /*               duty decay keys     vib arp      sweep att sus rel rate det lvl vrate vdel order pwm          duty2 dac echo glide start */
+    /* synth */
     {"SQUARE LEAD", {2, 0, NES_POLY,     0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
     {"THIN LEAD",   {0, 0, NES_POLY,     5, 0,           0, 0, 0, 0, 2,  4, 15, 6, 4, 0, 0}},
     {"PWM LEAD",    {0, 0, NES_POLY,     0, 0,           0, 0, 0, 0, 2,  4, 15, 3, 0, 0, 1}},
+    {"ECHO LEAD",   {1, 0, NES_PULSE,    4, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, 0,            0, 0, 5, 0}},
+    {"VOICED LEAD", {2, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, NES_PWM_RISE, 0, 0, 0, 0}},
+    {"GLIDE LEAD",  {0, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, 0,            0, 0, 0, 8}},
     {"HOLLOW",      {1, 5, NES_POLY,     0, 0,           0, 0, 4, 10, 2, 4, 15, 6, 0, 0, 0}},
     {"PLUCK",       {1, 12, NES_POLY,    0, 0,           0, 0, 3, 9, 2,  4, 15, 6, 0, 0, 0}},
+    {"BELL",        {0, 10, NES_PULSE,   0, 0,           0, 0, 0, 8, 2,  4, 15, 6, 0, 0, 0,            0, 0, 4, 0}},
+    {"BRASS",       {1, 4, NES_POLY,     4, 0,           0, 4, 10, 4, 2, 4, 15, 6, 8, 0, NES_PWM_RISE, 0, 0, 0, 0}},
     {"FAT UNISON",  {2, 0, NES_UNI,      3, 0,           0, 0, 0, 0, 2,  5, 15, 5, 3, 0, 0}},
     {"SOFT PAD",    {2, 0, NES_UNI,      4, 0,           0, 10, 0, 9, 2, 8, 15, 4, 6, 0, 0}},
-    {"TRI BASS",    {2, 0, NES_TRIANGLE, 0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
     {"ARP MAJOR",   {1, 0, NES_PULSE,    0, NES_ARP_MAJ, 0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
     {"ARP MINOR",   {1, 0, NES_PULSE,    0, NES_ARP_MIN, 0, 0, 0, 0, 2,  4, 15, 6, 0, 2, 0}},
     {"FAST ARP",    {0, 0, NES_PULSE,    0, NES_ARP_MAJ, 0, 0, 0, 0, 1,  4, 15, 6, 0, 0, 0}},
     {"OCTAVE ARP",  {0, 8, NES_PULSE,    0, NES_ARP_OCT, 0, 0, 0, 0, 3,  4, 15, 6, 0, 0, 0}},
     {"POWER FIFTH", {2, 3, NES_UNI,      0, NES_ARP_5TH, 0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
-    {"JUMP",        {2, 11, NES_PULSE,   0, 0,           3, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
-    {"LASER",       {1, 12, NES_PULSE,   0, 0,          -6, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
-    {"POWER UP",    {2, 9, NES_PULSE,    0, NES_ARP_MAJ, 1, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
+    /* bass */
+    {"TRI BASS",    {2, 0, NES_TRIANGLE, 0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
+    {"PULSE BASS",  {1, 6, NES_PULSE,    0, 0,           0, 0, 6, 3, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
+    /* noise */
     {"TRI TOM",     {2, 0, NES_TRIANGLE, 0, 0,          -8, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
     {"NOISE HAT",   {2, 15, NES_NOISE,   0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
     {"NOISE SNARE", {2, 12, NES_NOISE,   0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
-    {"EXPLOSION",   {2, 4, NES_NOISE,    0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
-    /*               duty decay keys     vib arp      sweep att sus rel rate det lvl vrate vdel order pwm          duty2 dac echo glide */
-    {"ECHO LEAD",   {1, 0, NES_PULSE,    4, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, 0,            0, 0, 5, 0}},
-    {"VOICED LEAD", {2, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, NES_PWM_RISE, 0, 0, 0, 0}},
-    {"GLIDE LEAD",  {0, 0, NES_PULSE,    3, 0,           0, 0, 0, 0, 2,  4, 15, 6, 6, 0, 0,            0, 0, 0, 8}},
     {"DRUM KIT",    {2, 0, NES_DRUM,     0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
-    {"PULSE BASS",  {1, 6, NES_PULSE,    0, 0,           0, 0, 6, 3, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
-    {"BELL",        {0, 10, NES_PULSE,   0, 0,           0, 0, 0, 8, 2,  4, 15, 6, 0, 0, 0,            0, 0, 4, 0}},
-    {"BRASS",       {1, 4, NES_POLY,     4, 0,           0, 4, 10, 4, 2, 4, 15, 6, 8, 0, NES_PWM_RISE, 0, 0, 0, 0}},
+    {"WIND",        {2, 0, NES_NOISE,    0, 0,           0, 12, 15, 12, 2, 4, 15, 6, 0, 0, 0,          0, 0, 0, 0}},
+    /* fx */
+    {"JUMP",        {2, 11, NES_PULSE,   0, 0,           3, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
+    {"LASER",       {1, 12, NES_PULSE,   0, 0,          -6, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
+    {"POWER UP",    {2, 9, NES_PULSE,    0, NES_ARP_MAJ, 1, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
+    {"COIN",        {1, 5, NES_PULSE,    0, 0,           0, 0, 0, 6, 4,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0, -5}},
     {"BLIP",        {2, 15, NES_PULSE,   0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0}},
     {"HURT",        {1, 9, NES_PULSE,    0, 0,          -4, 0, 0, 0, 2,  4, 15, 6, 0, 0, NES_PWM_BUZZ, 0, 0, 0, 0}},
-    {"COIN",        {1, 5, NES_PULSE,    0, 0,           0, 0, 0, 6, 4,  4, 15, 6, 0, 0, 0,            0, 0, 0, 0, -5}},
-    {"WIND",        {2, 0, NES_NOISE,    0, 0,           0, 12, 15, 12, 2, 4, 15, 6, 0, 0, 0,          0, 0, 0, 0}},
+    {"EXPLOSION",   {2, 4, NES_NOISE,    0, 0,           0, 0, 0, 0, 2,  4, 15, 6, 0, 0, 0}},
 };
 #define NPRESET (sizeof PRESET / sizeof PRESET[0])
 enum { PG_PAD, PG_ENV, PG_ARP, PG_LFO, PG_FX, PG_N };

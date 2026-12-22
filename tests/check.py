@@ -141,7 +141,7 @@ def emu(dock):
             "9200:m92457f,10200:m824500,"       # ch 3 triangle A4
             "10400:m93407f,11000:m834000,"      # ch 4 noise
             "11200:e3:1,11400:20,12000:20^,"    # KNOB2 -> KEYS PULSE, then a panel key
-            "12300:e6:6,12600:e1:1,12900:e0:2,13200:m913c7f")   # preset 7, ALGORITHM arp MAJ -> MIN, SELECT sweep +2, pulse 2 lit
+            "12300:e6:6,12600:e1:1,12900:e0:2,13200:m913c7f")   # preset 7 (HOLLOW), ALGORITHM arp MAJ -> MIN, SELECT sweep +2, pulse 2 lit
     env = dict(os.environ, FM1_STRICT="1")
     env.setdefault("FM1_LIVE", str(ROOT / "deps/fm1-emu/fm1-live"))
     subprocess.run([sys.executable, DOCK / "tools/dock.py", "emu", "--fwsc", ROOT / "deps/fm1-dock.fwsc",

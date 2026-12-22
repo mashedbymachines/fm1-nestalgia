@@ -7,7 +7,7 @@ plays the NES sound chip (2A03): two pulses, a triangle, noise and the DMC's sam
 
 | Control | Does |
 |---|---|
-| PRESETS | 31 sounds: leads, bass, arps, game effects, noise drums, a drum kit |
+| PRESETS | 31 sounds, in groups: synths (leads, pads, arps), bass, noise and drums, game effects |
 | KNOB1..4 | duty, KEYS, detune, level (also CC 74, 71, 73, 72) |
 | ALGORITHM | arp chord |
 | SELECT | pitch sweep |
