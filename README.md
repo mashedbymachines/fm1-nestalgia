@@ -40,8 +40,8 @@ To build and test, on Linux x86_64:
 To deploy to a real FM-1:
 
 - An M-VAVE FM-1 running the fm1-dock firmware, connected by USB
-- [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`), which fetches `python-rtmidi`
-  for the deploy
+- [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`), which fetches
+  Python 3.12 and `python-rtmidi` for the deploy (python-rtmidi has no ready build for newer Python)
 
 ## Setup
 
@@ -68,6 +68,6 @@ This checks the engine natively, builds `deps/fm1-dock/build/modules/nes.dock`, 
 Deploy the built module to an FM-1 that runs fm1-dock:
 
 ```sh
-uv run --with python-rtmidi deps/fm1-dock/tools/dock.py deploy deps/fm1-dock/build/modules/nes.dock
+uv run --python 3.12 --with python-rtmidi deps/fm1-dock/tools/dock.py deploy deps/fm1-dock/build/modules/nes.dock
 ```
 
